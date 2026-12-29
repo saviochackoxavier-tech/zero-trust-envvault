@@ -6,6 +6,9 @@ import { ArrowDown, Rocket, Sparkles } from "lucide-react";
 const HERO_IMAGE =
   "url(https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=1920&q=70)";
 
+const CIRCUIT_IMAGE =
+  "url(https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1920&q=70)";
+
 const MATRIX_IMAGE =
   "url(https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=1920&q=70)";
 
@@ -53,6 +56,16 @@ export function LandingHero({
         />
         <div aria-hidden className="absolute inset-0 opacity-60" style={MATRIX_GRID} />
         <div className="absolute inset-0 bg-[radial-gradient(90rem_50rem_at_50%_-20%,rgba(16,185,129,0.14),transparent_60%)]" />
+        <div
+          aria-hidden
+          className="absolute inset-0 opacity-15 transition-transform duration-500 ease-out group-hover:scale-105"
+          style={{
+            backgroundImage: CIRCUIT_IMAGE,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+          }}
+        />
+        <div className="absolute inset-0 bg-[radial-gradient(120%_100%_at_50%_40%,transparent_25%,rgba(2,6,23,0.92)_100%)]" />
       </div>
 
       <div className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20">

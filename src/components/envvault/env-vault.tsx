@@ -11,6 +11,7 @@ import {
   FileCode2,
   FileText,
   KeyRound,
+  Keyboard,
   Lock,
   RefreshCw,
   ShieldAlert,
@@ -441,7 +442,11 @@ export function EnvVault() {
             </span>
             <div>
               <h1 className="text-sm font-semibold tracking-tight text-slate-50 sm:text-base">
-                Zero-Trust <span className="text-emerald-300">EnvVault</span>
+                <span className="sr-only">Zero-Trust EnvVault</span>
+                <span aria-hidden>Zero-Trust </span>
+                <span aria-hidden className="text-emerald-300">
+                  EnvVault
+                </span>
               </h1>
               <p className="hidden text-xs text-slate-500 sm:block">
                 Zero-knowledge secret manager &amp; encryptor
@@ -560,6 +565,17 @@ export function EnvVault() {
                 {parsed.entries.length === 0 && parsed.issues.length === 0 ? (
                   <span className="text-slate-500">Waiting for input…</span>
                 ) : null}
+                <span className="ml-auto inline-flex items-center gap-1.5 text-[11px] text-slate-500">
+                  <Keyboard className="h-3 w-3" />
+                  <kbd className="rounded border border-white/10 bg-white/5 px-1.5 py-px font-mono text-[10px] text-slate-400">
+                    Ctrl
+                  </kbd>
+                  <span aria-hidden>+</span>
+                  <kbd className="rounded border border-white/10 bg-white/5 px-1.5 py-px font-mono text-[10px] text-slate-400">
+                    Enter
+                  </kbd>
+                  to encrypt
+                </span>
               </div>
             </SectionCard>
 
@@ -848,6 +864,12 @@ export function EnvVault() {
                     password.
                   </p>
                 )}
+                <p className="mt-3 flex items-start gap-1.5 rounded-lg border border-amber-500/25 bg-amber-500/[0.07] px-2.5 py-2 text-[11px] leading-relaxed text-amber-200/90">
+                  <AlertTriangle className="mt-px h-3 w-3 shrink-0 text-amber-400" />
+                  Some chat apps and link shorteners strip the{" "}
+                  <code className="font-mono text-amber-300">#</code> fragment — the key would be
+                  lost. Prefer pasting the raw link, or use Copy / QR so the fragment survives.
+                </p>
               </div>
             </SectionCard>
 

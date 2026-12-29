@@ -11,6 +11,9 @@ type GalleryCard = {
   accent: string;
 };
 
+const CIRCUIT_IMAGE =
+  "url(https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=900&q=70)";
+
 const CARDS: GalleryCard[] = [
   {
     icon: <Cpu className="h-4 w-4" />,
@@ -87,6 +90,15 @@ export function TrustGallery() {
                   backgroundImage:
                     "linear-gradient(rgba(16,185,129,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(16,185,129,0.08) 1px, transparent 1px)",
                   backgroundSize: "22px 22px",
+                }}
+              />
+              <div
+                aria-hidden
+                className="absolute inset-0 opacity-15 transition-all duration-500 ease-out group-hover:scale-105 group-hover:opacity-25"
+                style={{
+                  backgroundImage: CIRCUIT_IMAGE,
+                  backgroundSize: "cover",
+                  backgroundPosition: "center",
                 }}
               />
               <div
