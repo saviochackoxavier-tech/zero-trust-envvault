@@ -17,11 +17,12 @@ import {
   Terminal,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 
 import { parseEnv, toExample } from "@/lib/envvault/parser";
 import { scanEntries, severityFor } from "@/lib/envvault/scanner";
 import { buildShareUrl, decryptEnv, encryptEnv, readHashPayload } from "@/lib/envvault/crypto";
-import type { Finding, ParsedEntry, Severity } from "@/lib/envvault/types";
+import type { ParsedEntry, Severity } from "@/lib/envvault/types";
 
 const SAMPLE_ENV = `# Zero-Trust EnvVault sample — every value here is fake
 APP_ENV=production
@@ -47,6 +48,12 @@ const SEVERITY_LABEL: Record<Severity, string> = {
   high: "High",
   medium: "Medium",
   safe: "Safe",
+};
+
+const GRID_BACKGROUND = {
+  backgroundImage:
+    "linear-gradient(rgba(148,163,184,0.055) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.055) 1px, transparent 1px)",
+  backgroundSize: "44px 44px",
 };
 
 function severityDot(severity: Severity) {
@@ -76,7 +83,6 @@ function Badge({ severity }: { severity: Severity }) {
 }
 
 function useCopy() {
-  const [copied, setCopied] = React.useState<string | null>(null);
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   React.useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
@@ -95,9 +101,11 @@ function useCopy() {
       document.execCommand("copy");
       document.body.removeChild(area);
     }
-    setCopied(id);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied(null), 1600);
+    if (id === "share") {
+      toast.success("Share link copied to clipboard!");
+    } else {
+      toast.success("Copied to clipboard!");
+    }
   }, []);
 }
 
@@ -105,27 +113,34 @@ function CopyButton({
   value,
   id,
   label,
+  text,
   onCopy,
+  disabled,
+  className,
 }: {
   value: string;
   id: string;
   label?: string;
+  text?: string;
   onCopy: (value: string, id: string) => void;
+  disabled?: boolean;
+  className?: string;
 }) {
   const [copied, setCopied] = React.useState(false);
   return (
     <button
       type="button"
+      disabled={disabled}
       onClick={() => {
         onCopy(value, id);
         setCopied(true);
         setTimeout(() => setCopied(false), 1500);
       }}
-      className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-xs text-slate-300 transition hover:border-emerald-400/40 hover:text-emerald-300"
+      className={`inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-xs text-slate-300 transition hover:border-emerald-400/40 hover:text-emerald-300 disabled:cursor-not-allowed disabled:opacity-40 ${className ?? ""}`}
       aria-label={label ?? "Copy to clipboard"}
     >
       {copied ? <Check className="h-3.5 w-3.5 text-emerald-300" /> : <Copy className="h-3.5 w-3.5" />}
-      {copied ? "Copied" : "Copy"}
+      {copied ? "Copied" : (text ?? "Copy")}
     </button>
   );
 }
@@ -144,8 +159,8 @@ function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col overflow-hidden rounded-xl border border-white/8 bg-slate-900/60 shadow-[0_1px_0_0_rgba(255,255,255,0.04)_inset,0_20px_50px_-30px_rgba(0,0,0,0.9)] backdrop-blur">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/8 px-4 py-3">
+    <section className="flex flex-col overflow-hidden rounded-xl border border-white/10 bg-slate-900/60 shadow-[0_1px_0_0_rgba(255,255,255,0.05)_inset,0_24px_60px_-35px_rgba(0,0,0,0.95)] backdrop-blur-md transition-colors duration-300 hover:border-emerald-400/30 hover:shadow-[0_1px_0_0_rgba(255,255,255,0.07)_inset,0_28px_70px_-35px_rgba(16,185,129,0.28)]">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
         <div className="flex items-center gap-3">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-400/25 bg-emerald-400/10 text-emerald-300">
             {icon}
@@ -178,7 +193,7 @@ function SecretRow({
   const masked = "•".repeat(Math.min(Math.max(entry.value.length, 6), 24));
   const hasValue = entry.value.length > 0;
   return (
-    <div className="grid grid-cols-[1fr_auto] items-center gap-3 border-b border-white/5 px-4 py-2.5 last:border-b-0 sm:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_auto]">
+    <div className="grid grid-cols-[1fr_auto] items-center gap-3 border-b border-white/5 px-4 py-2.5 transition-colors hover:bg-white/[0.03] last:border-b-0 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_auto]">
       <div className="flex min-w-0 items-center gap-2">
         {severityDot(severity)}
         <code className="truncate font-mono text-[13px] text-slate-200">{entry.key}</code>
@@ -201,7 +216,13 @@ function SecretRow({
         >
           {revealed ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>
-        <CopyButton value={entry.value} id={entry.key} label={`Copy ${entry.key}`} onCopy={onCopy} />
+        <CopyButton
+          value={entry.value}
+          id={entry.key}
+          label={`Copy ${entry.key}`}
+          onCopy={onCopy}
+          disabled={!hasValue}
+        />
       </div>
     </div>
   );
@@ -247,10 +268,16 @@ export function EnvVault() {
   const activeEntries = incoming ? incoming.entries : parsed.entries;
   const activeReport = incomingReport ?? report;
 
-  const findingsFor = React.useCallback(
-    (key: string): Finding[] => activeReport.findings.filter((f) => f.key === key),
-    [activeReport],
-  );
+  const allKeys = React.useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const e of activeEntries) {
+      if (seen.has(e.key)) continue;
+      seen.add(e.key);
+      list.push(e.key);
+    }
+    return list;
+  }, [activeEntries]);
 
   const handleEncrypt = async () => {
     setEncError(null);
@@ -281,10 +308,22 @@ export function EnvVault() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-200">
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(60rem_40rem_at_50%_-10%,rgba(16,185,129,0.10),transparent),radial-gradient(50rem_30rem_at_85%_10%,rgba(56,189,248,0.07),transparent)]" />
+    <div className="relative min-h-screen bg-slate-950 text-slate-200">
+      {/* Subtle dark digital-grid backdrop (free Unsplash photo + CSS grid, no external APIs) */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 z-0">
+        <div
+          className="absolute inset-0 bg-cover bg-center opacity-[0.18]"
+          style={{
+            backgroundImage:
+              "url(https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1920&q=70)",
+          }}
+        />
+        <div className="absolute inset-0 opacity-70" style={GRID_BACKGROUND} />
+        <div className="absolute inset-0 bg-[radial-gradient(60rem_40rem_at_50%_-10%,rgba(16,185,129,0.12),transparent),radial-gradient(50rem_32rem_at_88%_8%,rgba(56,189,248,0.09),transparent),radial-gradient(45rem_35rem_at_10%_90%,rgba(139,92,246,0.07),transparent)]" />
+        <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-sm" />
+      </div>
 
-      <header className="sticky top-0 z-30 border-b border-white/8 bg-slate-950/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-slate-950/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-400/30 bg-emerald-400/10 text-emerald-300">
@@ -315,9 +354,9 @@ export function EnvVault() {
         </div>
       </header>
 
-      <main className="relative mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <main className="relative z-10 mx-auto max-w-7xl px-4 py-6 sm:px-6">
         {incoming ? (
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-400/25 bg-emerald-400/5 px-4 py-3">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-400/25 bg-emerald-400/5 px-4 py-3 backdrop-blur-md">
             <div className="flex items-center gap-2 text-sm text-emerald-200">
               <Lock className="h-4 w-4" />
               Decrypted locally from the URL fragment. This data never touched a server.
@@ -336,218 +375,265 @@ export function EnvVault() {
         ) : null}
 
         {decryptError ? (
-          <div className="mb-6 flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+          <div className="mb-6 flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200 backdrop-blur-md">
             <AlertTriangle className="h-4 w-4" /> {decryptError}
           </div>
         ) : null}
         {decrypting ? (
-          <div className="mb-6 flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-300">
+          <div className="mb-6 flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-300 backdrop-blur-md">
             <RefreshCw className="h-4 w-4 animate-spin" /> Decrypting payload in your browser…
           </div>
         ) : null}
 
-        <div className="grid gap-5 lg:grid-cols-2">
-          <SectionCard
-            icon={<Terminal className="h-4 w-4" />}
-            title="Input &amp; Live Parser"
-            subtitle="Paste KEY=VALUE pairs — comments are ignored, errors flagged"
-            actions={
-              <>
-                <button
-                  type="button"
-                  onClick={() => setSource(SAMPLE_ENV)}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300 transition hover:border-sky-400/40 hover:text-sky-300"
-                >
-                  <Sparkles className="h-3.5 w-3.5" /> Load Sample .env
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSource("")}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300 transition hover:border-white/25"
-                >
-                  <X className="h-3.5 w-3.5" /> Clear
-                </button>
-              </>
-            }
-          >
-            <textarea
-              value={source}
-              onChange={(e) => setSource(e.target.value)}
-              spellCheck={false}
-              placeholder={"# paste your .env here\nDATABASE_URL=postgresql://...\nAPI_KEY="}
-              className="h-[340px] w-full resize-y bg-transparent p-4 font-mono text-[13px] leading-relaxed text-slate-200 outline-none placeholder:text-slate-600"
-            />
-            <div className="flex flex-wrap items-center gap-2 border-t border-white/8 px-4 py-2.5 text-xs text-slate-400">
-              <span className="rounded border border-white/10 bg-white/5 px-2 py-0.5 font-mono">
-                {parsed.entries.length} keys
-              </span>
-              {parsed.duplicateKeys.length > 0 ? (
-                <span className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 font-mono text-amber-300">
-                  {parsed.duplicateKeys.length} duplicate
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          {/* LEFT COLUMN */}
+          <div className="flex flex-col gap-5">
+            <SectionCard
+              icon={<Terminal className="h-4 w-4" />}
+              title="Input & Live Parser"
+              subtitle="Paste KEY=VALUE pairs — comments are ignored, errors flagged"
+              actions={
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSource(SAMPLE_ENV);
+                      toast.success("Sample .env loaded");
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300 transition hover:border-sky-400/40 hover:text-sky-300"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" /> Load Sample .env
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSource("")}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300 transition hover:border-white/25"
+                  >
+                    <X className="h-3.5 w-3.5" /> Clear
+                  </button>
+                </>
+              }
+            >
+              <textarea
+                value={source}
+                onChange={(e) => setSource(e.target.value)}
+                spellCheck={false}
+                placeholder={"# paste your .env here\nDATABASE_URL=postgresql://...\nAPI_KEY="}
+                className="h-[340px] w-full resize-y bg-transparent p-4 font-mono text-[13px] leading-relaxed text-slate-200 outline-none placeholder:text-slate-600"
+              />
+              <div className="flex flex-wrap items-center gap-2 border-t border-white/10 px-4 py-2.5 text-xs text-slate-400">
+                <span className="rounded border border-white/10 bg-white/5 px-2 py-0.5 font-mono">
+                  {parsed.entries.length} keys
                 </span>
-              ) : null}
-              {parsed.issues.length > 0 ? (
-                <span className="rounded border border-rose-500/40 bg-rose-500/10 px-2 py-0.5 font-mono text-rose-300">
-                  {parsed.issues.length} syntax error{parsed.issues.length > 1 ? "s" : ""}
-                </span>
-              ) : null}
-              {parsed.entries.length === 0 && parsed.issues.length === 0 ? (
-                <span className="text-slate-500">Waiting for input…</span>
-              ) : null}
-            </div>
-          </SectionCard>
-
-          <SectionCard
-            icon={<KeyRound className="h-4 w-4" />}
-            title="Decrypted Vault"
-            subtitle="Values masked by default — reveal individually or copy"
-            actions={
-              <button
-                type="button"
-                onClick={() =>
-                  setRevealed((prev) => {
-                    const allHidden = Object.values(prev).every((v) => !v);
-                    const next: Record<string, boolean> = {};
-                    for (const e of activeEntries) next[e.key] = allHidden;
-                    return next;
-                  })
-                }
-                className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300 transition hover:border-emerald-400/40 hover:text-emerald-300"
-              >
-                <Eye className="h-3.5 w-3.5" /> Toggle all
-              </button>
-            }
-          >
-            <div className="max-h-[340px] overflow-auto">
-              {activeEntries.length === 0 ? (
-                <p className="px-4 py-10 text-center text-sm text-slate-500">
-                  No secrets loaded. Paste an .env file or open an encrypted link.
-                </p>
-              ) : (
-                activeEntries.map((entry, index) => (
-                  <SecretRow
-                    key={`${entry.line}-${entry.key}-${index}`}
-                    entry={entry}
-                    severity={severityFor(activeEntries, entry.key)}
-                    revealed={Boolean(revealed[entry.key])}
-                    onToggle={() =>
-                      setRevealed((prev) => ({ ...prev, [entry.key]: !prev[entry.key] }))
-                    }
-                    onCopy={copy}
-                  />
-                ))
-              )}
-            </div>
-          </SectionCard>
-
-          <SectionCard
-            icon={<AlertTriangle className="h-4 w-4" />}
-            title="Security Risk Scanner"
-            subtitle="Regex heuristics run entirely in your browser"
-            actions={
-              <div className="flex items-center gap-1.5">
-                <span className="rounded-full border border-rose-500/40 bg-rose-500/10 px-2 py-0.5 text-[11px] uppercase tracking-wide text-rose-300">
-                  {activeReport.counts.high} high
-                </span>
-                <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] uppercase tracking-wide text-amber-300">
-                  {activeReport.counts.medium} medium
-                </span>
-                <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[11px] uppercase tracking-wide text-emerald-300">
-                  {activeReport.counts.safe} safe
-                </span>
+                {parsed.duplicateKeys.length > 0 ? (
+                  <span className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 font-mono text-amber-300">
+                    {parsed.duplicateKeys.length} duplicate
+                  </span>
+                ) : null}
+                {parsed.issues.length > 0 ? (
+                  <span className="rounded border border-rose-500/40 bg-rose-500/10 px-2 py-0.5 font-mono text-rose-300">
+                    {parsed.issues.length} syntax error{parsed.issues.length > 1 ? "s" : ""}
+                  </span>
+                ) : null}
+                {parsed.entries.length === 0 && parsed.issues.length === 0 ? (
+                  <span className="text-slate-500">Waiting for input…</span>
+                ) : null}
               </div>
-            }
-          >
-            <div className="max-h-[340px] overflow-auto">
-              {activeReport.findings.length === 0 ? (
-                <p className="px-4 py-10 text-center text-sm text-slate-500">
-                  No risk patterns detected yet.
-                </p>
-              ) : (
-                <ul className="divide-y divide-white/5">
-                  {activeReport.findings.map((f, i) => (
-                    <li key={`${f.key}-${f.label}-${i}`} className="flex items-start gap-3 px-4 py-3">
-                      <Badge severity={f.severity} />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-mono text-[13px] text-slate-200">
-                          {f.key}
-                          <span className="ml-2 text-[11px] text-slate-500">line {f.line}</span>
-                        </p>
-                        <p className="text-xs text-slate-400">{f.label}</p>
-                        <p className="text-xs text-slate-500">{f.detail}</p>
-                      </div>
-                      {findingsFor(f.key).length > 1 ? null : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </SectionCard>
+            </SectionCard>
 
-          <SectionCard
-            icon={<FileCode2 className="h-4 w-4" />}
-            title="Safe .env.example"
-            subtitle="Sanitized template with every value replaced"
-            actions={
-              <>
-                <CopyButton value={example} id="example" label="Copy .env.example" onCopy={copy} />
+            <SectionCard
+              icon={<FileCode2 className="h-4 w-4" />}
+              title="Safe .env.example"
+              subtitle="Sanitized template with every value replaced"
+              actions={
+                <>
+                  <CopyButton
+                    value={example}
+                    id="example"
+                    label="Copy .env.example"
+                    onCopy={copy}
+                    disabled={!example}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleDownload}
+                    disabled={!example}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300 transition hover:border-sky-400/40 hover:text-sky-300 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Download
+                  </button>
+                </>
+              }
+            >
+              <pre className="max-h-[300px] overflow-auto p-4 font-mono text-[13px] leading-relaxed text-emerald-200/90">
+                {example || "# paste an .env file to generate a template"}
+              </pre>
+            </SectionCard>
+          </div>
+
+          {/* RIGHT COLUMN */}
+          <div className="flex flex-col gap-5">
+            <SectionCard
+              icon={<AlertTriangle className="h-4 w-4" />}
+              title="Security Risk Scanner"
+              subtitle="Regex heuristics run entirely in your browser"
+              actions={
+                <div className="flex items-center gap-1.5">
+                  <span className="rounded-full border border-rose-500/40 bg-rose-500/10 px-2 py-0.5 text-[11px] uppercase tracking-wide text-rose-300">
+                    {activeReport.counts.high} high
+                  </span>
+                  <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] uppercase tracking-wide text-amber-300">
+                    {activeReport.counts.medium} medium
+                  </span>
+                  <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[11px] uppercase tracking-wide text-emerald-300">
+                    {activeReport.counts.safe} safe
+                  </span>
+                </div>
+              }
+            >
+              <div className="max-h-[340px] overflow-auto">
+                {activeReport.findings.length === 0 ? (
+                  <p className="px-4 py-10 text-center text-sm text-slate-500">
+                    No risk patterns detected yet.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-white/5">
+                    {activeReport.findings.map((f, i) => (
+                      <li
+                        key={`${f.key}-${f.label}-${i}`}
+                        className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-white/[0.03]"
+                      >
+                        <Badge severity={f.severity} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-mono text-[13px] text-slate-200">
+                            {f.key}
+                            <span className="ml-2 text-[11px] text-slate-500">line {f.line}</span>
+                          </p>
+                          <p className="text-xs text-slate-400">{f.label}</p>
+                          <p className="text-xs text-slate-500">{f.detail}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </SectionCard>
+
+            <SectionCard
+              icon={<Lock className="h-4 w-4" />}
+              title="AES-256-GCM Encryption"
+              subtitle="Encrypt the payload, then share the link — the key lives only in the # fragment"
+              actions={
                 <button
                   type="button"
-                  onClick={handleDownload}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300 transition hover:border-sky-400/40 hover:text-sky-300"
+                  onClick={handleEncrypt}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/40 bg-emerald-400/15 px-3 py-1.5 text-xs font-medium text-emerald-200 transition hover:bg-emerald-400/25"
                 >
-                  <Download className="h-3.5 w-3.5" /> Download
+                  <ShieldCheck className="h-3.5 w-3.5" /> Encrypt &amp; Create Share Link
                 </button>
-              </>
-            }
-          >
-            <pre className="max-h-[300px] overflow-auto p-4 font-mono text-[13px] leading-relaxed text-emerald-200/90">
-              {example || "# paste an .env file to generate a template"}
-            </pre>
-          </SectionCard>
+              }
+            >
+              <div className="p-4">
+                {encError ? (
+                  <p className="mb-3 flex items-center gap-2 text-xs text-rose-300">
+                    <AlertTriangle className="h-3.5 w-3.5" /> {encError}
+                  </p>
+                ) : null}
+                {shareUrl ? (
+                  <>
+                    <p className="mb-2 text-xs text-slate-400">
+                      Encrypted payload + key. The{" "}
+                      <code className="font-mono text-emerald-300">#</code> fragment is never
+                      transmitted to the server.
+                    </p>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <code className="min-w-0 flex-1 overflow-x-auto rounded-lg border border-white/10 bg-black/40 px-3 py-2.5 font-mono text-[12px] text-slate-300">
+                        {shareUrl}
+                      </code>
+                      <CopyButton value={shareUrl} id="share" label="Copy share link" onCopy={copy} />
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs text-slate-500">
+                    Encrypting produces a random 256-bit key and a 96-bit IV via the Web Crypto API,
+                    then packs both into a link. Anyone with the link can decrypt — treat it like a
+                    password.
+                  </p>
+                )}
+              </div>
+            </SectionCard>
+
+            <SectionCard
+              icon={<KeyRound className="h-4 w-4" />}
+              title="Decrypted Vault"
+              subtitle="Values masked by default — reveal individually or copy"
+              actions={
+                <>
+                  <CopyButton
+                    value={allKeys.join("\n")}
+                    id="all-keys"
+                    label="Copy all keys"
+                    text="Copy All Keys"
+                    onCopy={copy}
+                    disabled={allKeys.length === 0}
+                    className="border-sky-400/20 hover:border-sky-400/50 hover:text-sky-300"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRevealed((prev) => {
+                        const allHidden = Object.values(prev).every((v) => !v);
+                        const next: Record<string, boolean> = {};
+                        for (const e of activeEntries) next[e.key] = allHidden;
+                        return next;
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300 transition hover:border-emerald-400/40 hover:text-emerald-300"
+                  >
+                    <Eye className="h-3.5 w-3.5" /> Toggle all
+                  </button>
+                </>
+              }
+            >
+              <div className="max-h-[340px] overflow-auto">
+                {activeEntries.length === 0 ? (
+                  <p className="px-4 py-10 text-center text-sm text-slate-500">
+                    No secrets loaded. Paste an .env file or open an encrypted link.
+                  </p>
+                ) : (
+                  activeEntries.map((entry, index) => (
+                    <SecretRow
+                      key={`${entry.line}-${entry.key}-${index}`}
+                      entry={entry}
+                      severity={severityFor(activeEntries, entry.key)}
+                      revealed={Boolean(revealed[entry.key])}
+                      onToggle={() =>
+                        setRevealed((prev) => ({ ...prev, [entry.key]: !prev[entry.key] }))
+                      }
+                      onCopy={copy}
+                    />
+                  ))
+                )}
+              </div>
+            </SectionCard>
+          </div>
         </div>
 
-        <SectionCard
-          icon={<Lock className="h-4 w-4" />}
-          title="AES-256-GCM Encryption"
-          subtitle="Encrypt the payload, then share the link — the key lives only in the # fragment"
-          actions={
-            <button
-              type="button"
-              onClick={handleEncrypt}
-              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/40 bg-emerald-400/15 px-3 py-1.5 text-xs font-medium text-emerald-200 transition hover:bg-emerald-400/25"
-            >
-              <ShieldCheck className="h-3.5 w-3.5" /> Encrypt &amp; Create Share Link
-            </button>
-          }
-        >
-          <div className="p-4">
-            {encError ? (
-              <p className="mb-3 flex items-center gap-2 text-xs text-rose-300">
-                <AlertTriangle className="h-3.5 w-3.5" /> {encError}
-              </p>
-            ) : null}
-            {shareUrl ? (
-              <>
-                <p className="mb-2 text-xs text-slate-400">
-                  Encrypted payload + key. The <code className="font-mono text-emerald-300">#</code>{" "}
-                  fragment is never transmitted to the server.
-                </p>
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <code className="min-w-0 flex-1 overflow-x-auto rounded-lg border border-white/10 bg-black/40 px-3 py-2.5 font-mono text-[12px] text-slate-300">
-                    {shareUrl}
-                  </code>
-                  <CopyButton value={shareUrl} id="share" label="Copy share link" onCopy={copy} />
-                </div>
-              </>
-            ) : (
-              <p className="text-xs text-slate-500">
-                Encrypting produces a random 256-bit key and a 96-bit IV via the Web Crypto API, then
-                packs both into a link. Anyone with the link can decrypt — treat it like a password.
-              </p>
-            )}
-          </div>
-        </SectionCard>
+        <footer className="mt-8 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl border border-white/10 bg-slate-900/40 px-4 py-3 text-center text-[11px] uppercase tracking-[0.18em] text-slate-400 backdrop-blur-md">
+          <span className="text-emerald-300">100% Client-Side</span>
+          <span aria-hidden className="text-slate-600">
+            ·
+          </span>
+          <span>Web Crypto AES-256-GCM</span>
+          <span aria-hidden className="text-slate-600">
+            ·
+          </span>
+          <span>Zero Telemetry</span>
+          <span aria-hidden className="text-slate-600">
+            ·
+          </span>
+          <span>MIT License</span>
+        </footer>
       </main>
 
       {infoOpen ? (
@@ -559,7 +645,7 @@ export function EnvVault() {
           onClick={() => setInfoOpen(false)}
         >
           <div
-            className="w-full max-w-lg rounded-xl border border-white/10 bg-slate-900 p-5 shadow-2xl"
+            className="w-full max-w-lg rounded-xl border border-white/10 bg-slate-900/95 p-5 shadow-2xl backdrop-blur-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-3 flex items-start justify-between gap-4">
@@ -583,8 +669,8 @@ export function EnvVault() {
               <p>
                 <span className="font-medium text-emerald-300">The key is never sent.</span> The
                 encrypted data goes before the <code className="font-mono">#</code> in the URL; the
-                decryption key goes after it. Browsers do not transmit URL fragments to servers, so the
-                key is visible only to the person holding the link.
+                decryption key goes after it. Browsers do not transmit URL fragments to servers, so
+                the key is visible only to the person holding the link.
               </p>
               <p>
                 <span className="font-medium text-emerald-300">Nothing is stored.</span> There is no
