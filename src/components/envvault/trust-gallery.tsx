@@ -1,0 +1,80 @@
+"use client";
+
+import * as React from "react";
+import { Cpu, KeyRound, ShieldOff } from "lucide-react";
+
+type GalleryCard = {
+  icon: React.ReactNode;
+  title: string;
+  body: string;
+  image: string;
+  accent: string;
+};
+
+const CARDS: GalleryCard[] = [
+  {
+    icon: <Cpu className="h-4 w-4" />,
+    title: "Local-Only Parsing",
+    body: "Your .env stays in browser memory. Zero telemetry, zero cookies, zero server logs.",
+    image:
+      "url(https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=900&q=70)",
+    accent: "hover:border-emerald-400/30",
+  },
+  {
+    icon: <ShieldOff className="h-4 w-4" />,
+    title: "Leak Prevention",
+    body: "Catches accidental AWS, Stripe, GitHub, JWT, and PEM keys before you push to GitHub.",
+    image:
+      "url(https://images.unsplash.com/photo-1614064641938-3bbee52942c7?auto=format&fit=crop&w=900&q=70)",
+    accent: "hover:border-rose-400/30",
+  },
+  {
+    icon: <KeyRound className="h-4 w-4" />,
+    title: "Zero-Knowledge Sharing",
+    body: "Encryption keys live strictly after the # URL fragment—browsers never send them to servers.",
+    image:
+      "url(https://images.unsplash.com/photo-1461749280684-dccba630e2f6?auto=format&fit=crop&w=900&q=70)",
+    accent: "hover:border-sky-400/30",
+  },
+];
+
+export function TrustGallery() {
+  return (
+    <section className="mt-10">
+      <div className="mb-6 text-center">
+        <h2 className="text-xl font-semibold tracking-tight text-slate-100 sm:text-2xl">
+          How It Protects Developers
+        </h2>
+        <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-400">
+          Three guarantees that keep your secrets out of chat logs, git history, and third-party
+          servers.
+        </p>
+      </div>
+
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {CARDS.map((card) => (
+          <article
+            key={card.title}
+            className={`group relative flex min-h-[260px] flex-col overflow-hidden rounded-xl border border-white/10 bg-slate-900/60 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_28px_70px_-35px_rgba(16,185,129,0.30)] ${card.accent}`}
+          >
+            <div aria-hidden className="absolute inset-0">
+              <div
+                className="absolute inset-0 bg-cover bg-center opacity-25 transition-opacity duration-300 group-hover:opacity-35"
+                style={{ backgroundImage: card.image }}
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/85 to-slate-950/60" />
+            </div>
+
+            <div className="relative flex flex-1 flex-col justify-end p-5">
+              <span className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-400/25 bg-emerald-400/10 text-emerald-300">
+                {card.icon}
+              </span>
+              <h3 className="text-sm font-semibold tracking-tight text-slate-50">{card.title}</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-400">{card.body}</p>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}

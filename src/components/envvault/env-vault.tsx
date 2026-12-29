@@ -20,23 +20,14 @@ import {
 import { toast } from "sonner";
 
 import { parseEnv, toExample } from "@/lib/envvault/parser";
+import { SAMPLE_ENV } from "@/lib/envvault/sample";
+import { LandingHero } from "@/components/envvault/landing-hero";
+import { TrustGallery } from "@/components/envvault/trust-gallery";
 import { scanEntries, severityFor } from "@/lib/envvault/scanner";
 import { buildShareUrl, decryptEnv, encryptEnv, readHashPayload } from "@/lib/envvault/crypto";
 import type { ParsedEntry, Severity } from "@/lib/envvault/types";
 
-const SAMPLE_ENV = `# Zero-Trust EnvVault sample — every value here is fake
-APP_ENV=production
-DATABASE_URL=postgresql://user:password@localhost:5432/appdb
-API_PORT=3000
 
-# Cloud credentials (fake but realistic-looking)
-AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE
-AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
-GITHUB_TOKEN=ghp_example1234567890abcdefghijklmnopqrstuvwx
-STRIPE_SECRET_KEY=sk_live_51H8xQmEXAMPLEKEYabcdefghijklmn
-SESSION_SECRET=changeme
-JWT_SIGNING_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U
-LOG_LEVEL=info`;
 
 const SEVERITY_STYLE: Record<Severity, string> = {
   high: "border-rose-500/40 bg-rose-500/10 text-rose-300",
@@ -307,6 +298,11 @@ export function EnvVault() {
     URL.revokeObjectURL(url);
   };
 
+  const handleTrySample = React.useCallback(() => {
+    setSource(SAMPLE_ENV);
+    toast.success("Sample .env loaded");
+  }, []);
+
   return (
     <div className="relative min-h-screen bg-slate-950 text-slate-200">
       {/* Subtle dark digital-grid backdrop (free Unsplash photo + CSS grid, no external APIs) */}
@@ -354,7 +350,9 @@ export function EnvVault() {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <LandingHero onTrySample={handleTrySample} />
+
+      <main id="envvault-dashboard" className="relative z-10 mx-auto max-w-7xl scroll-mt-20 px-4 py-6 sm:px-6">
         {incoming ? (
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-400/25 bg-emerald-400/5 px-4 py-3 backdrop-blur-md">
             <div className="flex items-center gap-2 text-sm text-emerald-200">
@@ -396,10 +394,7 @@ export function EnvVault() {
                 <>
                   <button
                     type="button"
-                    onClick={() => {
-                      setSource(SAMPLE_ENV);
-                      toast.success("Sample .env loaded");
-                    }}
+                    onClick={handleTrySample}
                     className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300 transition hover:border-sky-400/40 hover:text-sky-300"
                   >
                     <Sparkles className="h-3.5 w-3.5" /> Load Sample .env
@@ -618,6 +613,10 @@ export function EnvVault() {
             </SectionCard>
           </div>
         </div>
+
+
+
+        <TrustGallery />
 
         <footer className="mt-8 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl border border-white/10 bg-slate-900/40 px-4 py-3 text-center text-[11px] uppercase tracking-[0.18em] text-slate-400 backdrop-blur-md">
           <span className="text-emerald-300">100% Client-Side</span>
