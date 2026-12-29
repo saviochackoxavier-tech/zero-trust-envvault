@@ -27,11 +27,13 @@ import { parseEnv } from "@/lib/envvault/parser";
 import { SAMPLE_ENV } from "@/lib/envvault/sample";
 import { LandingHero } from "@/components/envvault/landing-hero";
 import { TrustGallery } from "@/components/envvault/trust-gallery";
+import { BackgroundImage } from "@/components/envvault/background-image";
 import { hygieneScore, remediationsFor, scanEntries, severityFor } from "@/lib/envvault/scanner";
 import { EXPORT_FORMATS, formatExport, type ExportFormat } from "@/lib/envvault/exporters";
 import { buildShareUrl, decryptEnv, encryptEnv, readHashPayload } from "@/lib/envvault/crypto";
 import { buildDiffRows } from "@/lib/envvault/diff";
 import { auditFilename, buildAuditReport } from "@/lib/envvault/audit";
+import { buildMarkdownSnippet, buildSnippetRows } from "@/lib/envvault/snippet";
 import type { ParsedEntry, Severity } from "@/lib/envvault/types";
 
 
@@ -313,6 +315,16 @@ export function EnvVault() {
     return list;
   }, [activeEntries]);
 
+  const snippetText = React.useMemo(() => {
+    const rows = buildSnippetRows(activeReport, allKeys);
+    return buildMarkdownSnippet({
+      rows,
+      counts: activeReport.counts,
+      score: hygiene.score,
+      scoreLabel: hygiene.label,
+    });
+  }, [activeReport, allKeys, hygiene]);
+
   const handleEncrypt = async () => {
     setEncError(null);
     if (parsed.entries.length === 0) {
@@ -422,12 +434,10 @@ export function EnvVault() {
     <div className="relative min-h-screen bg-slate-950 text-slate-200">
       {/* Subtle dark digital-grid backdrop (free Unsplash photo + CSS grid, no external APIs) */}
       <div aria-hidden className="pointer-events-none fixed inset-0 z-0">
-        <div
-          className="absolute inset-0 bg-cover bg-center opacity-[0.18]"
-          style={{
-            backgroundImage:
-              "url(https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1920&q=70)",
-          }}
+        <BackgroundImage
+          src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1920&q=70"
+          className="absolute inset-0 h-full w-full opacity-[0.18]"
+          fallbackClassName="absolute inset-0 bg-[linear-gradient(160deg,rgba(16,185,129,0.12)_0%,rgba(2,6,23,0)_40%,rgba(56,189,248,0.10)_100%)]"
         />
         <div className="absolute inset-0 opacity-70" style={GRID_BACKGROUND} />
         <div className="absolute inset-0 bg-[radial-gradient(60rem_40rem_at_50%_-10%,rgba(16,185,129,0.12),transparent),radial-gradient(50rem_32rem_at_88%_8%,rgba(56,189,248,0.09),transparent),radial-gradient(45rem_35rem_at_10%_90%,rgba(139,92,246,0.07),transparent)]" />
@@ -599,6 +609,15 @@ export function EnvVault() {
                     text="Copy .gitignore Rules"
                     onCopy={copy}
                     className="border-amber-400/25 hover:border-amber-400/50 hover:text-amber-300"
+                  />
+                  <CopyButton
+                    value={snippetText}
+                    id="snippet"
+                    label="Copy a shareable Markdown audit table for your README or pull request"
+                    text="Copy Shareable Markdown Snippet"
+                    onCopy={copy}
+                    disabled={allKeys.length === 0}
+                    className="border-violet-400/25 hover:border-violet-400/50 hover:text-violet-300"
                   />
                   <button
                     type="button"

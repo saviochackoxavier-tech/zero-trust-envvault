@@ -3,6 +3,8 @@
 import * as React from "react";
 import { Cpu, KeyRound, ShieldOff } from "lucide-react";
 
+import { BackgroundImage } from "@/components/envvault/background-image";
+
 type GalleryCard = {
   icon: React.ReactNode;
   title: string;
@@ -12,7 +14,7 @@ type GalleryCard = {
 };
 
 const CIRCUIT_IMAGE =
-  "url(https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=900&q=70)";
+  "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=900&q=70";
 
 const CARDS: GalleryCard[] = [
   {
@@ -20,7 +22,7 @@ const CARDS: GalleryCard[] = [
     title: "Local-Only Parsing",
     body: "Your .env stays in browser memory. Zero telemetry, zero cookies, zero server logs.",
     image:
-      "url(https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=900&q=70)",
+      "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=900&q=70",
     accent: "hover:border-emerald-400/30",
   },
   {
@@ -28,7 +30,7 @@ const CARDS: GalleryCard[] = [
     title: "Leak Prevention",
     body: "Catches accidental AWS, Stripe, GitHub, JWT, and PEM keys before you push to GitHub.",
     image:
-      "url(https://images.unsplash.com/photo-1614064641938-3bbee52942c7?auto=format&fit=crop&w=900&q=70)",
+      "https://images.unsplash.com/photo-1614064641938-3bbee52942c7?auto=format&fit=crop&w=900&q=70",
     accent: "hover:border-rose-400/30",
   },
   {
@@ -36,7 +38,7 @@ const CARDS: GalleryCard[] = [
     title: "Zero-Knowledge Sharing",
     body: "Encryption keys live strictly after the # URL fragment—browsers never send them to servers.",
     image:
-      "url(https://images.unsplash.com/photo-1461749280684-dccba630e2f6?auto=format&fit=crop&w=900&q=70)",
+      "https://images.unsplash.com/photo-1461749280684-dccba630e2f6?auto=format&fit=crop&w=900&q=70",
     accent: "hover:border-sky-400/30",
   },
 ];
@@ -66,22 +68,18 @@ export function TrustGallery() {
               className="pointer-events-none absolute inset-0 z-10 rounded-xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.10),inset_0_0_40px_-12px_rgba(16,185,129,0.35)]"
             />
             <div aria-hidden className="absolute inset-0 overflow-hidden">
-              <div
-                className="absolute inset-0 bg-cover bg-center opacity-35 transition-all duration-500 ease-out group-hover:scale-105 group-hover:opacity-50"
-                style={{ backgroundImage: card.image }}
+              <BackgroundImage
+                src={card.image}
+                className="absolute inset-0 h-full w-full opacity-35 transition-all duration-500 ease-out group-hover:scale-105 group-hover:opacity-50"
+                fallbackClassName="absolute inset-0 bg-[linear-gradient(135deg,rgba(16,185,129,0.18)_0%,rgba(2,6,23,0)_50%,rgba(56,189,248,0.14)_100%)]"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/80 to-slate-950/45" />
               <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_40%,transparent_30%,rgba(2,6,23,0.9)_100%)]" />
-              <div
-                aria-hidden
-                className="absolute inset-0 opacity-25 transition-all duration-500 ease-out group-hover:scale-105 group-hover:opacity-40"
-                style={{
-                  backgroundImage:
-                    "url(https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=900&q=70)",
-                  backgroundSize: "cover",
-                  backgroundPosition: "center",
-                  mixBlendMode: "screen",
-                }}
+              <BackgroundImage
+                src="https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=900&q=70"
+                className="absolute inset-0 h-full w-full opacity-25 transition-all duration-500 ease-out group-hover:scale-105 group-hover:opacity-40"
+                style={{ mixBlendMode: "screen" }}
+                fallbackClassName="absolute inset-0 bg-[linear-gradient(135deg,rgba(16,185,129,0.16)_0%,rgba(2,6,23,0)_50%,rgba(99,102,241,0.14)_100%)]"
               />
               <div
                 aria-hidden
@@ -92,14 +90,10 @@ export function TrustGallery() {
                   backgroundSize: "22px 22px",
                 }}
               />
-              <div
-                aria-hidden
-                className="absolute inset-0 opacity-15 transition-all duration-500 ease-out group-hover:scale-105 group-hover:opacity-25"
-                style={{
-                  backgroundImage: CIRCUIT_IMAGE,
-                  backgroundSize: "cover",
-                  backgroundPosition: "center",
-                }}
+              <BackgroundImage
+                src={CIRCUIT_IMAGE}
+                className="absolute inset-0 h-full w-full opacity-15 transition-all duration-500 ease-out group-hover:scale-105 group-hover:opacity-25"
+                fallbackClassName="absolute inset-0 bg-[linear-gradient(135deg,rgba(16,185,129,0.16)_0%,rgba(2,6,23,0)_50%,rgba(56,189,248,0.14)_100%)]"
               />
               <div
                 aria-hidden
