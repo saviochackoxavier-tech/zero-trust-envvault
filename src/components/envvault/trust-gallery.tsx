@@ -51,12 +51,12 @@ export function TrustGallery() {
         </p>
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 lg:gap-6">
         {CARDS.map((card) => (
           <article
             key={card.title}
             aria-label={`${card.title}: ${card.body}`}
-            className={`group relative flex min-h-[260px] flex-col overflow-hidden rounded-xl border border-white/10 bg-slate-900/60 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_28px_70px_-35px_rgba(16,185,129,0.30)] ${card.accent}`}
+            className={`group relative flex min-h-[220px] flex-col overflow-hidden rounded-xl border border-white/10 bg-slate-900/60 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_28px_70px_-35px_rgba(16,185,129,0.30)] sm:min-h-[250px] lg:min-h-[270px] ${card.accent}`}
           >
             <span
               aria-hidden
@@ -82,16 +82,25 @@ export function TrustGallery() {
               />
               <div
                 aria-hidden
-                className="absolute inset-0 opacity-70"
+                className="absolute inset-0 opacity-60 sm:opacity-70"
                 style={{
                   backgroundImage:
-                    "linear-gradient(rgba(16,185,129,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(16,185,129,0.07) 1px, transparent 1px)",
-                  backgroundSize: "28px 28px",
+                    "linear-gradient(rgba(16,185,129,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(16,185,129,0.08) 1px, transparent 1px)",
+                  backgroundSize: "22px 22px",
+                }}
+              />
+              <div
+                aria-hidden
+                className="absolute inset-0 hidden opacity-40 sm:block"
+                style={{
+                  backgroundImage:
+                    "linear-gradient(rgba(16,185,129,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(16,185,249,0.05) 1px, transparent 1px)",
+                  backgroundSize: "34px 34px",
                 }}
               />
             </div>
 
-            <div className="relative flex flex-1 flex-col justify-end p-5">
+            <div className="relative flex flex-1 flex-col justify-end p-4 sm:p-5">
               <span className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-400/25 bg-emerald-400/10 text-emerald-300">
                 {card.icon}
               </span>

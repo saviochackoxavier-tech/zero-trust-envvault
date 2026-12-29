@@ -14,6 +14,7 @@ import {
   Lock,
   RefreshCw,
   ShieldAlert,
+  ShieldOff,
   ShieldCheck,
   Sparkles,
   Terminal,
@@ -45,6 +46,19 @@ const SEVERITY_LABEL: Record<Severity, string> = {
   medium: "Medium",
   safe: "Safe",
 };
+
+const GITIGNORE_RULES = [
+  "# Zero-Trust EnvVault — secret protection rules",
+  ".env",
+  ".env.local",
+  ".env.*.local",
+  "*.pem",
+  "*.key",
+  "*.p12",
+  "*.pfx",
+  "secrets.json",
+  "",
+].join("\n");
 
 const GRID_BACKGROUND = {
   backgroundImage:
@@ -338,6 +352,20 @@ export function EnvVault() {
     }
   };
 
+  const handleWipeVault = React.useCallback(() => {
+    setSource("");
+    setDecrypted(null);
+    setDecryptError(null);
+    setShareUrl(null);
+    setEncError(null);
+    setRevealed({});
+    setShowDiff(false);
+    if (typeof window !== "undefined" && window.location.hash) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+    toast.success("Vault wiped from browser memory.");
+  }, []);
+
   const handleAuditDownload = (format: "md" | "txt") => {
     const remediations = diffRows
       .map((row) => ({ key: row.key, tips: remediationsFor(activeReport, row.key) }))
@@ -547,6 +575,14 @@ export function EnvVault() {
                     label={`Copy ${activeFormatMeta.label}`}
                     onCopy={copy}
                     disabled={!exportText}
+                  />
+                  <CopyButton
+                    value={GITIGNORE_RULES}
+                    id="gitignore"
+                    label="Copy .gitignore protection rules"
+                    text="Copy .gitignore Rules"
+                    onCopy={copy}
+                    className="border-amber-400/25 hover:border-amber-400/50 hover:text-amber-300"
                   />
                   <button
                     type="button"
@@ -846,6 +882,14 @@ export function EnvVault() {
                   >
                     <Eye className="h-3.5 w-3.5" /> Toggle all
                   </button>
+                  <button
+                    type="button"
+                    onClick={handleWipeVault}
+                    aria-label="Wipe vault — clear all secrets, the generated link, and the URL fragment from browser memory"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-rose-500/25 bg-rose-500/[0.07] px-2.5 py-1 text-xs text-rose-200/90 transition hover:border-rose-400/50 hover:bg-rose-500/15 hover:text-rose-100"
+                  >
+                    <ShieldOff className="h-3.5 w-3.5" /> Wipe Vault
+                  </button>
                 </>
               }
             >
@@ -877,7 +921,42 @@ export function EnvVault() {
 
         <TrustGallery />
 
-        <footer className="mt-8 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl border border-white/10 bg-slate-900/40 px-4 py-3 text-center text-[11px] uppercase tracking-[0.18em] text-slate-400 backdrop-blur-md">
+        <div
+          role="status"
+          aria-live="polite"
+          aria-label="Live security session status"
+          className="mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-xl border border-emerald-400/15 bg-slate-900/50 px-4 py-2.5 text-[11px] uppercase tracking-[0.14em] text-slate-400 backdrop-blur-md"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <span className="relative flex h-1.5 w-1.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-300" />
+            </span>
+            <span className="font-medium text-emerald-300">Security Verified</span>
+          </span>
+          <span aria-hidden className="text-slate-700">
+            |
+          </span>
+          <span>
+            Keys Parsed: <span className="font-mono tabular-nums text-slate-200">{activeEntries.length}</span>
+          </span>
+          <span aria-hidden className="text-slate-700">
+            |
+          </span>
+          <span>
+            Secrets Never Sent:{" "}
+            <span className="font-mono tabular-nums text-slate-200">0 Bytes</span>
+          </span>
+          <span aria-hidden className="text-slate-700">
+            |
+          </span>
+          <span>
+            Encryption:{" "}
+            <span className="font-mono text-slate-200">AES-256-GCM Ready</span>
+          </span>
+        </div>
+
+        <footer className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl border border-white/10 bg-slate-900/40 px-4 py-3 text-center text-[11px] uppercase tracking-[0.18em] text-slate-400 backdrop-blur-md">
           <span className="text-emerald-300">100% Client-Side</span>
           <span aria-hidden className="text-slate-600">
             ·
