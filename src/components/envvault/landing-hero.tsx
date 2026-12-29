@@ -28,14 +28,15 @@ export function LandingHero({
   }, [onTrySample, scrollToTool]);
 
   return (
-    <section className="relative overflow-hidden border-b border-white/10">
+    <section className="group relative overflow-hidden border-b border-white/10">
       <div aria-hidden className="absolute inset-0">
         <div
-          className="absolute inset-0 bg-cover bg-center opacity-25"
+          className="absolute inset-0 bg-cover bg-center opacity-30 transition-transform duration-500 ease-out group-hover:scale-105"
           style={{ backgroundImage: HERO_IMAGE }}
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/85 via-slate-950/90 to-slate-950" />
+        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/80 via-slate-950/92 to-slate-950" />
         <div className="absolute inset-0 bg-[radial-gradient(50rem_30rem_at_20%_0%,rgba(16,185,129,0.16),transparent),radial-gradient(45rem_28rem_at_85%_20%,rgba(56,189,248,0.12),transparent)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(120%_85%_at_50%_45%,transparent_35%,rgba(2,6,23,0.85)_100%)]" />
       </div>
 
       <div className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20">

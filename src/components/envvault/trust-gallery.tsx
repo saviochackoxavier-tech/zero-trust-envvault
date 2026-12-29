@@ -57,12 +57,13 @@ export function TrustGallery() {
             key={card.title}
             className={`group relative flex min-h-[260px] flex-col overflow-hidden rounded-xl border border-white/10 bg-slate-900/60 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_28px_70px_-35px_rgba(16,185,129,0.30)] ${card.accent}`}
           >
-            <div aria-hidden className="absolute inset-0">
+            <div aria-hidden className="absolute inset-0 overflow-hidden">
               <div
-                className="absolute inset-0 bg-cover bg-center opacity-25 transition-opacity duration-300 group-hover:opacity-35"
+                className="absolute inset-0 bg-cover bg-center opacity-35 transition-all duration-500 ease-out group-hover:scale-105 group-hover:opacity-50"
                 style={{ backgroundImage: card.image }}
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/85 to-slate-950/60" />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/80 to-slate-950/45" />
+              <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_40%,transparent_30%,rgba(2,6,23,0.9)_100%)]" />
             </div>
 
             <div className="relative flex flex-1 flex-col justify-end p-5">

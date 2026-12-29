@@ -28,6 +28,7 @@ export type Finding = {
   severity: Exclude<Severity, "safe"> | "safe";
   label: string;
   detail: string;
+  remediation?: string;
 };
 
 export type FindingReport = {

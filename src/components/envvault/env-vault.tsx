@@ -12,6 +12,7 @@ import {
   KeyRound,
   Lock,
   RefreshCw,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Terminal,
@@ -19,11 +20,12 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { parseEnv, toExample } from "@/lib/envvault/parser";
+import { parseEnv } from "@/lib/envvault/parser";
 import { SAMPLE_ENV } from "@/lib/envvault/sample";
 import { LandingHero } from "@/components/envvault/landing-hero";
 import { TrustGallery } from "@/components/envvault/trust-gallery";
-import { scanEntries, severityFor } from "@/lib/envvault/scanner";
+import { hygieneScore, remediationsFor, scanEntries, severityFor } from "@/lib/envvault/scanner";
+import { EXPORT_FORMATS, formatExport, type ExportFormat } from "@/lib/envvault/exporters";
 import { buildShareUrl, decryptEnv, encryptEnv, readHashPayload } from "@/lib/envvault/crypto";
 import type { ParsedEntry, Severity } from "@/lib/envvault/types";
 
@@ -137,12 +139,14 @@ function CopyButton({
 }
 
 function SectionCard({
+  id,
   icon,
   title,
   subtitle,
   actions,
   children,
 }: {
+  id?: string;
   icon: React.ReactNode;
   title: string;
   subtitle: string;
@@ -150,7 +154,9 @@ function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col overflow-hidden rounded-xl border border-white/10 bg-slate-900/60 shadow-[0_1px_0_0_rgba(255,255,255,0.05)_inset,0_24px_60px_-35px_rgba(0,0,0,0.95)] backdrop-blur-md transition-colors duration-300 hover:border-emerald-400/30 hover:shadow-[0_1px_0_0_rgba(255,255,255,0.07)_inset,0_28px_70px_-35px_rgba(16,185,129,0.28)]">
+    <section
+      id={id}
+      className="flex flex-col overflow-hidden rounded-xl border border-white/10 bg-slate-900/60 shadow-[0_1px_0_0_rgba(255,255,255,0.05)_inset,0_24px_60px_-35px_rgba(0,0,0,0.95)] backdrop-blur-md transition-colors duration-300 hover:border-emerald-400/30 hover:shadow-[0_1px_0_0_rgba(255,255,255,0.07)_inset,0_28px_70px_-35px_rgba(16,185,129,0.28)]">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
         <div className="flex items-center gap-3">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-400/25 bg-emerald-400/10 text-emerald-300">
@@ -228,11 +234,11 @@ export function EnvVault() {
   const [decrypted, setDecrypted] = React.useState<string | null>(null);
   const [decryptError, setDecryptError] = React.useState<string | null>(null);
   const [decrypting, setDecrypting] = React.useState(false);
+  const [exportFormat, setExportFormat] = React.useState<ExportFormat>("env");
   const copy = useCopy();
 
   const parsed = React.useMemo(() => parseEnv(source), [source]);
   const report = React.useMemo(() => scanEntries(parsed.entries), [parsed.entries]);
-  const example = React.useMemo(() => toExample(parsed.entries), [parsed.entries]);
 
   React.useEffect(() => {
     const hash = window.location.hash;
@@ -258,6 +264,19 @@ export function EnvVault() {
 
   const activeEntries = incoming ? incoming.entries : parsed.entries;
   const activeReport = incomingReport ?? report;
+
+  const exportText = React.useMemo(
+    () => formatExport(activeEntries, exportFormat),
+    [activeEntries, exportFormat],
+  );
+
+  const activeFormatMeta =
+    EXPORT_FORMATS.find((f) => f.id === exportFormat) ?? EXPORT_FORMATS[0];
+
+  const hygiene = React.useMemo(
+    () => hygieneScore(activeReport, activeEntries.length),
+    [activeReport, activeEntries.length],
+  );
 
   const allKeys = React.useMemo(() => {
     const seen = new Set<string>();
@@ -286,12 +305,36 @@ export function EnvVault() {
     }
   };
 
+  const handlePreviewLink = async () => {
+    if (!shareUrl) return;
+    const hashIndex = shareUrl.indexOf("#");
+    if (hashIndex === -1) return;
+    const payload = readHashPayload(shareUrl.slice(hashIndex));
+    if (!payload) return;
+    setDecrypting(true);
+    try {
+      const plain = await decryptEnv(payload.data, payload.key);
+      setDecrypted(plain);
+      setDecryptError(null);
+      toast.success("Decrypted locally from the # fragment");
+      window.setTimeout(() => {
+        document
+          .getElementById("envvault-vault")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 120);
+    } catch {
+      setDecryptError("Could not decrypt the generated link payload.");
+    } finally {
+      setDecrypting(false);
+    }
+  };
+
   const handleDownload = () => {
-    const blob = new Blob([example ? `${example}\n` : ""], { type: "text/plain;charset=utf-8" });
+    const blob = new Blob([exportText ? `${exportText}\n` : ""], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = ".env.example";
+    a.download = activeFormatMeta.filename;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -336,7 +379,10 @@ export function EnvVault() {
           </div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wider text-emerald-300">
-              <Lock className="h-3 w-3" />
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-300" />
+              </span>
               Zero-Knowledge: 100% Client-Side
             </span>
             <button
@@ -443,16 +489,16 @@ export function EnvVault() {
               actions={
                 <>
                   <CopyButton
-                    value={example}
+                    value={exportText}
                     id="example"
-                    label="Copy .env.example"
+                    label={`Copy ${activeFormatMeta.label}`}
                     onCopy={copy}
-                    disabled={!example}
+                    disabled={!exportText}
                   />
                   <button
                     type="button"
                     onClick={handleDownload}
-                    disabled={!example}
+                    disabled={!exportText}
                     className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300 transition hover:border-sky-400/40 hover:text-sky-300 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Download className="h-3.5 w-3.5" /> Download
@@ -460,8 +506,29 @@ export function EnvVault() {
                 </>
               }
             >
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-white/10 px-4 py-2.5">
+                <span className="mr-1 text-[11px] uppercase tracking-wider text-slate-500">
+                  Format
+                </span>
+                {EXPORT_FORMATS.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setExportFormat(f.id)}
+                    aria-pressed={exportFormat === f.id}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                      exportFormat === f.id
+                        ? "border-emerald-400/50 bg-emerald-400/15 text-emerald-200"
+                        : "border-white/10 bg-white/5 text-slate-400 hover:border-white/25 hover:text-slate-200"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+                <span className="ml-auto text-[11px] text-slate-500">{activeFormatMeta.hint}</span>
+              </div>
               <pre className="max-h-[300px] overflow-auto p-4 font-mono text-[13px] leading-relaxed text-emerald-200/90">
-                {example || "# paste an .env file to generate a template"}
+                {exportText || "# paste an .env file to generate a template"}
               </pre>
             </SectionCard>
           </div>
@@ -486,6 +553,59 @@ export function EnvVault() {
                 </div>
               }
             >
+              <div className="border-b border-white/10 px-4 py-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-xs uppercase tracking-wider text-slate-400">
+                      Env Hygiene Score
+                    </span>
+                    <span
+                      className={`font-mono text-2xl font-semibold tabular-nums ${
+                        hygiene.tone === "good"
+                          ? "text-emerald-300"
+                          : hygiene.tone === "warn"
+                            ? "text-amber-300"
+                            : "text-rose-300"
+                      }`}
+                    >
+                      {hygiene.score}
+                    </span>
+                    <span className="text-xs text-slate-500">/ 100</span>
+                  </div>
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-wide ${
+                      hygiene.tone === "good"
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                        : hygiene.tone === "warn"
+                          ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
+                          : "border-rose-500/40 bg-rose-500/10 text-rose-300"
+                    }`}
+                  >
+                    {hygiene.label}
+                  </span>
+                </div>
+                <div
+                  className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-white/8"
+                  role="progressbar"
+                  aria-valuenow={hygiene.score}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="Env hygiene score"
+                >
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ease-out ${
+                      hygiene.tone === "good"
+                        ? "bg-emerald-400"
+                        : hygiene.tone === "warn"
+                          ? "bg-amber-400"
+                          : "bg-rose-400"
+                    }`}
+                    style={{ width: `${hygiene.score}%` }}
+                  />
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-slate-400">{hygiene.summary}</p>
+              </div>
+
               <div className="max-h-[340px] overflow-auto">
                 {activeReport.findings.length === 0 ? (
                   <p className="px-4 py-10 text-center text-sm text-slate-500">
@@ -493,22 +613,31 @@ export function EnvVault() {
                   </p>
                 ) : (
                   <ul className="divide-y divide-white/5">
-                    {activeReport.findings.map((f, i) => (
-                      <li
-                        key={`${f.key}-${f.label}-${i}`}
-                        className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-white/[0.03]"
-                      >
-                        <Badge severity={f.severity} />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-mono text-[13px] text-slate-200">
-                            {f.key}
-                            <span className="ml-2 text-[11px] text-slate-500">line {f.line}</span>
-                          </p>
-                          <p className="text-xs text-slate-400">{f.label}</p>
-                          <p className="text-xs text-slate-500">{f.detail}</p>
-                        </div>
-                      </li>
-                    ))}
+                    {activeReport.findings.map((f, i) => {
+                      const tips = remediationsFor(activeReport, f.key);
+                      return (
+                        <li
+                          key={`${f.key}-${f.label}-${i}`}
+                          className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-white/[0.03]"
+                        >
+                          <Badge severity={f.severity} />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-mono text-[13px] text-slate-200">
+                              {f.key}
+                              <span className="ml-2 text-[11px] text-slate-500">line {f.line}</span>
+                            </p>
+                            <p className="text-xs text-slate-400">{f.label}</p>
+                            <p className="text-xs text-slate-500">{f.detail}</p>
+                            {tips.length > 0 ? (
+                              <p className="mt-1.5 flex items-start gap-1.5 rounded-md border border-amber-500/25 bg-amber-500/[0.07] px-2 py-1.5 text-[11px] leading-relaxed text-amber-200/90">
+                                <ShieldAlert className="mt-px h-3 w-3 shrink-0 text-amber-400" />
+                                {tips[0]}
+                              </p>
+                            ) : null}
+                          </div>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </div>
@@ -545,7 +674,16 @@ export function EnvVault() {
                       <code className="min-w-0 flex-1 overflow-x-auto rounded-lg border border-white/10 bg-black/40 px-3 py-2.5 font-mono text-[12px] text-slate-300">
                         {shareUrl}
                       </code>
-                      <CopyButton value={shareUrl} id="share" label="Copy share link" onCopy={copy} />
+                      <div className="flex flex-col gap-2 sm:flex-row">
+                        <CopyButton value={shareUrl} id="share" label="Copy share link" onCopy={copy} />
+                        <button
+                          type="button"
+                          onClick={handlePreviewLink}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-md border border-sky-400/40 bg-sky-400/10 px-2.5 py-1 text-xs text-sky-200 transition hover:bg-sky-400/20"
+                        >
+                          <Eye className="h-3.5 w-3.5" /> Preview Decrypted Vault
+                        </button>
+                      </div>
                     </div>
                   </>
                 ) : (
@@ -559,6 +697,7 @@ export function EnvVault() {
             </SectionCard>
 
             <SectionCard
+              id="envvault-vault"
               icon={<KeyRound className="h-4 w-4" />}
               title="Decrypted Vault"
               subtitle="Values masked by default — reveal individually or copy"
