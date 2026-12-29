@@ -9,6 +9,7 @@ import {
   Eye,
   EyeOff,
   FileCode2,
+  FileText,
   KeyRound,
   Lock,
   RefreshCw,
@@ -27,6 +28,8 @@ import { TrustGallery } from "@/components/envvault/trust-gallery";
 import { hygieneScore, remediationsFor, scanEntries, severityFor } from "@/lib/envvault/scanner";
 import { EXPORT_FORMATS, formatExport, type ExportFormat } from "@/lib/envvault/exporters";
 import { buildShareUrl, decryptEnv, encryptEnv, readHashPayload } from "@/lib/envvault/crypto";
+import { buildDiffRows } from "@/lib/envvault/diff";
+import { auditFilename, buildAuditReport } from "@/lib/envvault/audit";
 import type { ParsedEntry, Severity } from "@/lib/envvault/types";
 
 
@@ -157,7 +160,7 @@ function SectionCard({
     <section
       id={id}
       className="flex flex-col overflow-hidden rounded-xl border border-white/10 bg-slate-900/60 shadow-[0_1px_0_0_rgba(255,255,255,0.05)_inset,0_24px_60px_-35px_rgba(0,0,0,0.95)] backdrop-blur-md transition-colors duration-300 hover:border-emerald-400/30 hover:shadow-[0_1px_0_0_rgba(255,255,255,0.07)_inset,0_28px_70px_-35px_rgba(16,185,129,0.28)]">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
+      <header className="relative flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
         <div className="flex items-center gap-3">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-400/25 bg-emerald-400/10 text-emerald-300">
             {icon}
@@ -169,7 +172,7 @@ function SectionCard({
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </header>
-      <div className="flex-1">{children}</div>
+      <div className="relative flex-1">{children}</div>
     </section>
   );
 }
@@ -235,6 +238,7 @@ export function EnvVault() {
   const [decryptError, setDecryptError] = React.useState<string | null>(null);
   const [decrypting, setDecrypting] = React.useState(false);
   const [exportFormat, setExportFormat] = React.useState<ExportFormat>("env");
+  const [showDiff, setShowDiff] = React.useState(false);
   const copy = useCopy();
 
   const parsed = React.useMemo(() => parseEnv(source), [source]);
@@ -268,6 +272,11 @@ export function EnvVault() {
   const exportText = React.useMemo(
     () => formatExport(activeEntries, exportFormat),
     [activeEntries, exportFormat],
+  );
+
+  const diffRows = React.useMemo(
+    () => buildDiffRows(activeEntries, (key) => severityFor(activeEntries, key)),
+    [activeEntries],
   );
 
   const activeFormatMeta =
@@ -329,6 +338,31 @@ export function EnvVault() {
     }
   };
 
+  const handleAuditDownload = (format: "md" | "txt") => {
+    const remediations = diffRows
+      .map((row) => ({ key: row.key, tips: remediationsFor(activeReport, row.key) }))
+      .filter((r) => r.tips.length > 0);
+
+    const content = buildAuditReport({
+      score: hygiene,
+      report: activeReport,
+      keyNames: allKeys,
+      remediations,
+      format,
+    });
+
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = auditFilename(format);
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success("Audit report downloaded");
+  };
+
   const handleDownload = () => {
     const blob = new Blob([exportText ? `${exportText}\n` : ""], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -340,6 +374,15 @@ export function EnvVault() {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   };
+
+  React.useEffect(() => {
+    if (!infoOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setInfoOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [infoOpen]);
 
   const handleTrySample = React.useCallback(() => {
     setSource(SAMPLE_ENV);
@@ -407,6 +450,7 @@ export function EnvVault() {
             </div>
             <button
               type="button"
+              aria-label="Dismiss the decrypted vault and clear the URL fragment"
               onClick={() => {
                 setDecrypted(null);
                 window.history.replaceState(null, "", window.location.pathname);
@@ -441,6 +485,7 @@ export function EnvVault() {
                   <button
                     type="button"
                     onClick={handleTrySample}
+                    aria-label="Load a sample .env file with fake secrets into the parser"
                     className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300 transition hover:border-sky-400/40 hover:text-sky-300"
                   >
                     <Sparkles className="h-3.5 w-3.5" /> Load Sample .env
@@ -448,6 +493,7 @@ export function EnvVault() {
                   <button
                     type="button"
                     onClick={() => setSource("")}
+                    aria-label="Clear the .env input"
                     className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300 transition hover:border-white/25"
                   >
                     <X className="h-3.5 w-3.5" /> Clear
@@ -458,9 +504,16 @@ export function EnvVault() {
               <textarea
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                    e.preventDefault();
+                    void handleEncrypt();
+                  }
+                }}
                 spellCheck={false}
+                aria-label="Environment variable input — paste KEY=VALUE pairs. Press Control or Command plus Enter to encrypt."
                 placeholder={"# paste your .env here\nDATABASE_URL=postgresql://...\nAPI_KEY="}
-                className="h-[340px] w-full resize-y bg-transparent p-4 font-mono text-[13px] leading-relaxed text-slate-200 outline-none placeholder:text-slate-600"
+                className="h-[340px] w-full resize-y bg-transparent p-4 font-mono text-[13px] leading-relaxed text-slate-200 outline-none placeholder:text-slate-600 focus-visible:ring-2 focus-visible:ring-emerald-400/40"
               />
               <div className="flex flex-wrap items-center gap-2 border-t border-white/10 px-4 py-2.5 text-xs text-slate-400">
                 <span className="rounded border border-white/10 bg-white/5 px-2 py-0.5 font-mono">
@@ -498,6 +551,7 @@ export function EnvVault() {
                   <button
                     type="button"
                     onClick={handleDownload}
+                    aria-label={`Download the sanitized ${activeFormatMeta.label} template`}
                     disabled={!exportText}
                     className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300 transition hover:border-sky-400/40 hover:text-sky-300 disabled:cursor-not-allowed disabled:opacity-40"
                   >
@@ -516,6 +570,7 @@ export function EnvVault() {
                     type="button"
                     onClick={() => setExportFormat(f.id)}
                     aria-pressed={exportFormat === f.id}
+                    aria-label={`Switch export format to ${f.label}`}
                     className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                       exportFormat === f.id
                         ? "border-emerald-400/50 bg-emerald-400/15 text-emerald-200"
@@ -525,11 +580,65 @@ export function EnvVault() {
                     {f.label}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => setShowDiff((v) => !v)}
+                  aria-pressed={showDiff}
+                  aria-label="Toggle before and after redaction diff view"
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                    showDiff
+                      ? "border-amber-400/50 bg-amber-400/15 text-amber-200"
+                      : "border-white/10 bg-white/5 text-slate-400 hover:border-white/25 hover:text-slate-200"
+                  }`}
+                >
+                  Diff View
+                </button>
                 <span className="ml-auto text-[11px] text-slate-500">{activeFormatMeta.hint}</span>
               </div>
-              <pre className="max-h-[300px] overflow-auto p-4 font-mono text-[13px] leading-relaxed text-emerald-200/90">
-                {exportText || "# paste an .env file to generate a template"}
-              </pre>
+              {showDiff ? (
+                <div className="max-h-[300px] overflow-auto p-3">
+                  {diffRows.length === 0 ? (
+                    <p className="px-1 py-8 text-center text-sm text-slate-500">
+                      Nothing to diff yet — paste an .env file.
+                    </p>
+                  ) : (
+                    <table className="w-full border-collapse font-mono text-[12px]">
+                      <thead>
+                        <tr className="text-left text-[10px] uppercase tracking-wider text-slate-500">
+                          <th className="px-2 py-1.5 font-medium">Key</th>
+                          <th className="px-2 py-1.5 font-medium text-rose-300/80">Original</th>
+                          <th className="px-2 py-1.5 font-medium text-emerald-300/80">Sanitized</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {diffRows.map((row) => (
+                          <tr
+                            key={row.key}
+                            className="border-t border-white/5 transition-colors hover:bg-white/[0.03]"
+                          >
+                            <td className="px-2 py-1.5 align-top whitespace-nowrap text-slate-300">
+                              <span className="flex items-center gap-1.5">
+                                {severityDot(row.severity)}
+                                {row.key}
+                              </span>
+                            </td>
+                            <td className="px-2 py-1.5 align-top whitespace-nowrap text-rose-300/90 line-through decoration-rose-400/40">
+                              {row.redacted}
+                            </td>
+                            <td className="px-2 py-1.5 align-top whitespace-nowrap text-emerald-300">
+                              {row.safe}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              ) : (
+                <pre className="max-h-[300px] overflow-auto p-4 font-mono text-[13px] leading-relaxed text-emerald-200/90">
+                  {exportText || "# paste an .env file to generate a template"}
+                </pre>
+              )}
             </SectionCard>
           </div>
 
@@ -540,7 +649,15 @@ export function EnvVault() {
               title="Security Risk Scanner"
               subtitle="Regex heuristics run entirely in your browser"
               actions={
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleAuditDownload("md")}
+                    aria-label="Download security audit report as Markdown"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300 transition hover:border-emerald-400/40 hover:text-emerald-300"
+                  >
+                    <FileText className="h-3.5 w-3.5" /> Audit Report
+                  </button>
                   <span className="rounded-full border border-rose-500/40 bg-rose-500/10 px-2 py-0.5 text-[11px] uppercase tracking-wide text-rose-300">
                     {activeReport.counts.high} high
                   </span>
@@ -651,6 +768,7 @@ export function EnvVault() {
                 <button
                   type="button"
                   onClick={handleEncrypt}
+                  aria-label="Encrypt the .env payload with AES-256-GCM and create a share link"
                   className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/40 bg-emerald-400/15 px-3 py-1.5 text-xs font-medium text-emerald-200 transition hover:bg-emerald-400/25"
                 >
                   <ShieldCheck className="h-3.5 w-3.5" /> Encrypt &amp; Create Share Link
@@ -679,6 +797,7 @@ export function EnvVault() {
                         <button
                           type="button"
                           onClick={handlePreviewLink}
+                          aria-label="Decrypt the generated link locally and preview the decrypted vault"
                           className="inline-flex items-center justify-center gap-1.5 rounded-md border border-sky-400/40 bg-sky-400/10 px-2.5 py-1 text-xs text-sky-200 transition hover:bg-sky-400/20"
                         >
                           <Eye className="h-3.5 w-3.5" /> Preview Decrypted Vault
@@ -722,6 +841,7 @@ export function EnvVault() {
                         return next;
                       })
                     }
+                    aria-label="Toggle reveal for all secrets"
                     className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300 transition hover:border-emerald-400/40 hover:text-emerald-300"
                   >
                     <Eye className="h-3.5 w-3.5" /> Toggle all

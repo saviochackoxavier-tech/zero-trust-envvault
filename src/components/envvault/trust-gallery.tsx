@@ -55,8 +55,13 @@ export function TrustGallery() {
         {CARDS.map((card) => (
           <article
             key={card.title}
+            aria-label={`${card.title}: ${card.body}`}
             className={`group relative flex min-h-[260px] flex-col overflow-hidden rounded-xl border border-white/10 bg-slate-900/60 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_28px_70px_-35px_rgba(16,185,129,0.30)] ${card.accent}`}
           >
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-0 z-10 rounded-xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.10),inset_0_0_40px_-12px_rgba(16,185,129,0.35)]"
+            />
             <div aria-hidden className="absolute inset-0 overflow-hidden">
               <div
                 className="absolute inset-0 bg-cover bg-center opacity-35 transition-all duration-500 ease-out group-hover:scale-105 group-hover:opacity-50"
@@ -64,6 +69,26 @@ export function TrustGallery() {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/80 to-slate-950/45" />
               <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_40%,transparent_30%,rgba(2,6,23,0.9)_100%)]" />
+              <div
+                aria-hidden
+                className="absolute inset-0 opacity-25 transition-all duration-500 ease-out group-hover:scale-105 group-hover:opacity-40"
+                style={{
+                  backgroundImage:
+                    "url(https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=900&q=70)",
+                  backgroundSize: "cover",
+                  backgroundPosition: "center",
+                  mixBlendMode: "screen",
+                }}
+              />
+              <div
+                aria-hidden
+                className="absolute inset-0 opacity-70"
+                style={{
+                  backgroundImage:
+                    "linear-gradient(rgba(16,185,129,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(16,185,129,0.07) 1px, transparent 1px)",
+                  backgroundSize: "28px 28px",
+                }}
+              />
             </div>
 
             <div className="relative flex flex-1 flex-col justify-end p-5">

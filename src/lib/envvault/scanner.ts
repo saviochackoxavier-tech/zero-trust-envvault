@@ -10,6 +10,7 @@ type Rule = {
 };
 
 const SECRETISH = /(SECRET|PASSWORD|PASSWD|TOKEN|KEY|CREDENTIAL|PRIVATE|DSN|API)/i;
+const NOT_SECRETISH = /(^|_)(PORT|HOST|TIMEOUT|VERSION|LIMIT|COUNT|NAME|PATH|ENV|LEVEL|LANG|LOCALE|ORIGIN|SCHEME|PROTOCOL|NODE|CLUSTER|REGION|ZONE|BUCKET)$/i;
 const PLACEHOLDERISH = /^(your|changeme|change_me|replace|example|todo|xxx+|placeholder|test|dummy|none|null|undefined)/i;
 
 const RULES: Rule[] = [
@@ -20,6 +21,14 @@ const RULES: Rule[] = [
     remediation: "Rotate this AWS key immediately in IAM — deactivate the old access key and issue a new one.",
     severity: "high",
     test: (v) => /\bAKIA[0-9A-Z]{16}\b/.test(v) || /\bASIA[0-9A-Z]{16}\b/.test(v),
+  },
+  {
+    id: "aws-secret",
+    label: "AWS Secret Access Key",
+    detail: "Looks like an AWS secret access key value.",
+    remediation: "Rotate this secret key in IAM — deactivate the old key pair and issue a new one.",
+    severity: "high",
+    test: (v, k) => /(SECRET|PRIVATE)[_A-Z]*KEY/i.test(k) && /^[A-Za-z0-9/+=]{40}$/.test(v),
   },
   {
     id: "github",
@@ -85,6 +94,7 @@ const RULES: Rule[] = [
     severity: "medium",
     test: (v, k) => {
       if (!SECRETISH.test(k)) return false;
+      if (NOT_SECRETISH.test(k)) return false;
       if (PLACEHOLDERISH.test(v)) return true;
       return v.length > 0 && v.length < 12;
     },
